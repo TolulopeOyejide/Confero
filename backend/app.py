@@ -19,6 +19,7 @@ Llama 3 instead, following the same pattern as the lab.
 """
 
 import os
+import shutil
 import subprocess
 import tempfile
 import re
@@ -36,6 +37,32 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 MAX_CONTENT_LENGTH_MB = int(os.environ.get("MAX_UPLOAD_MB", "200"))
 
 app.config["MAX_CONTENT_LENGTH"] = MAX_CONTENT_LENGTH_MB * 1024 * 1024
+
+# ---------------------------------------------------------------------------
+# ffmpeg resolution
+# ---------------------------------------------------------------------------
+# Known-good fallback if ffmpeg isn't resolvable on PATH (Windows PATH changes
+# sometimes don't propagate to already-running shells/processes).
+# Override with the FFMPEG_PATH env var if ffmpeg lives somewhere else
+# (e.g. a different machine, Linux/Mac deployment, or CI).
+_FFMPEG_FALLBACK = (
+    r"C:\Users\HomePC\AppData\Local\Microsoft\WinGet\Packages\\"
+    r"Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\"
+    r"ffmpeg-9.0-full_build\bin\ffmpeg.exe"
+)
+
+
+def resolve_ffmpeg() -> str:
+    """Find a usable ffmpeg executable: env var > PATH > known fallback."""
+    candidate = os.environ.get("FFMPEG_PATH") or shutil.which("ffmpeg") or _FFMPEG_FALLBACK
+    if not os.path.isfile(candidate):
+        raise RuntimeError(
+            f"ffmpeg executable not found (looked for: {candidate}). "
+            "Set the FFMPEG_PATH environment variable to its full path, "
+            "or install ffmpeg and ensure it's on PATH."
+        )
+    return candidate
+
 
 # ---------------------------------------------------------------------------
 # Lazy-loaded models (loaded once, on first request, so server boot is fast)
@@ -69,8 +96,9 @@ def get_summary_pipeline():
 # ---------------------------------------------------------------------------
 def convert_to_wav(input_path: str, output_path: str):
     """Use ffmpeg to normalize any audio/video file into 16kHz mono WAV."""
+    ffmpeg_exe = resolve_ffmpeg()
     cmd = [
-        "ffmpeg", "-y", "-i", input_path,
+        ffmpeg_exe, "-y", "-i", input_path,
         "-ar", "16000", "-ac", "1",
         "-vn",  # drop any video stream, audio only
         output_path,
@@ -157,8 +185,10 @@ def transcribe():
             return jsonify({"error": str(e)}), 400
 
         try:
+            import soundfile as sf
+            audio_array, sampling_rate = sf.read(wav_path, dtype="float32")
             pipe = get_asr_pipeline()
-            result = pipe(wav_path, batch_size=8)
+            result = pipe({"array": audio_array, "sampling_rate": sampling_rate}, batch_size=8)
             transcript = result["text"].strip()
         except Exception as e:
             return jsonify({"error": f"Transcription failed: {e}"}), 500
