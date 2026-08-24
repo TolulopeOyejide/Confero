@@ -1,0 +1,6 @@
+flask>=3.0
+flask-cors>=4.0
+werkzeug>=3.0
+torch>=2.2
+transformers>=4.40
+openai>=1.51

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Confero — AI meeting companion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#12181C;
+    --ink-2:#1B2329;
+    --ink-3:#242E35;
+    --paper:#F3EFE4;
+    --paper-dim:#B9B4A6;
+    --gold:#D9A441;
+    --gold-dim:#8A6C2E;
+    --teal:#3F8577;
+    --teal-dim:#2B5B51;
+    --danger:#C96A5A;
+    --border:rgba(243,239,228,0.10);
+    --radius:10px;
+    --shadow:0 20px 60px rgba(0,0,0,0.35);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(217,164,65,0.08), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(63,133,119,0.10), transparent 55%),
+      var(--ink);
+    color:var(--paper);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    line-height:1.5;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:56px 24px 120px;}
+
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:48px;flex-wrap:wrap;}
+  .brand{display:flex;align-items:center;gap:14px;}
+  .mark{
+    width:40px;height:40px;border-radius:50%;
+    border:1.5px solid var(--gold);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Fraunces', serif;font-size:18px;color:var(--gold);
+    flex-shrink:0;
+  }
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:500;
+    font-size:28px;
+    letter-spacing:-0.01em;
+    margin:0;
+    color:var(--paper);
+  }
+  .tagline{font-size:13px;color:var(--paper-dim);margin-top:2px;font-style:italic;font-family:'Fraunces', serif;}
+
+  .settings{font-size:12px;color:var(--paper-dim);}
+  .settings summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;user-select:none;}
+  .settings summary::-webkit-details-marker{display:none;}
+  .settings summary:before{content:'⚙';font-size:13px;}
+  .settings-panel{margin-top:10px;display:flex;flex-direction:column;gap:8px;}
+  .settings input{
+    background:var(--ink-2);border:1px solid var(--border);color:var(--paper);
+    padding:8px 10px;border-radius:6px;font-size:12px;font-family:'IBM Plex Mono', monospace;
+    width:260px;
+  }
+  .settings input:focus{outline:none;border-color:var(--gold-dim);}
+
+  .hero{
+    text-align:center;
+    padding:32px 20px 40px;
+    border-bottom:1px solid var(--border);
+    margin-bottom:36px;
+  }
+  .hero p{color:var(--paper-dim);max-width:480px;margin:10px auto 0;font-size:14.5px;}
+
+  .modes{display:flex;justify-content:center;gap:10px;margin-bottom:28px;}
+  .mode-btn{
+    background:transparent;border:1px solid var(--border);color:var(--paper-dim);
+    padding:9px 18px;border-radius:999px;font-size:13.5px;font-family:'Inter',sans-serif;
+    cursor:pointer;transition:all .15s ease;
+  }
+  .mode-btn.active{color:var(--ink);background:var(--paper);border-color:var(--paper);font-weight:500;}
+  .mode-btn:not(.active):hover{border-color:var(--paper-dim);color:var(--paper);}
+
+  .panel{display:none;}
+  .panel.active{display:block;}
+
+  /* --- Record mode --- */
+  .record-stage{
+    background:var(--ink-2);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:40px 24px;
+    display:flex;flex-direction:column;align-items:center;gap:22px;
+  }
+  #waveCanvas{width:100%;max-width:520px;height:80px;display:block;}
+  .rec-btn{
+    width:78px;height:78px;border-radius:50%;
+    border:none;cursor:pointer;
+    background:var(--gold);
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .15s ease, box-shadow .2s ease;
+    box-shadow:0 0 0 0 rgba(217,164,65,0.5);
+    position:relative;
+  }
+  .rec-btn:hover{transform:scale(1.04);}
+  .rec-btn.recording{
+    background:var(--danger);
+    animation:pulse 1.6s infinite;
+  }
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(201,106,90,0.45);}
+    70%{box-shadow:0 0 0 18px rgba(201,106,90,0);}
+    100%{box-shadow:0 0 0 0 rgba(201,106,90,0);}
+  }
+  .rec-icon{width:22px;height:22px;background:var(--ink);border-radius:4px;}
+  .rec-btn:not(.recording) .rec-icon{border-radius:50%;}
+  .rec-status{font-size:13px;color:var(--paper-dim);font-family:'IBM Plex Mono', monospace;letter-spacing:0.02em;}
+  .rec-status.live{color:var(--danger);}
+
+  /* --- Upload mode --- */
+  .dropzone{
+    background:var(--ink-2);
+    border:1.5px dashed var(--border);
+    border-radius:16px;
+    padding:56px 24px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .dropzone.drag{border-color:var(--gold);background:var(--ink-3);}
+  .dropzone p{margin:0;color:var(--paper-dim);font-size:14px;}
+  .dropzone .dz-title{font-family:'Fraunces', serif;font-size:19px;color:var(--paper);margin-bottom:8px;}
+  .dropzone .dz-sub{font-size:12px;margin-top:10px;color:var(--paper-dim);opacity:0.7;}
+  #fileInput{display:none;}
+  .file-chip{
+    display:inline-flex;align-items:center;gap:10px;
+    background:var(--ink-3);border:1px solid var(--border);
+    padding:8px 14px;border-radius:999px;font-size:13px;margin-top:18px;
+    font-family:'IBM Plex Mono', monospace;
+  }
+  .file-chip button{background:none;border:none;color:var(--paper-dim);cursor:pointer;font-size:14px;}
+
+  .go-btn{
+    display:block;margin:22px auto 0;
+    background:var(--gold);color:var(--ink);border:none;
+    padding:12px 30px;border-radius:999px;font-size:14px;font-weight:600;
+    cursor:pointer;font-family:'Inter',sans-serif;
+    transition:transform .15s ease, opacity .15s ease;
+  }
+  .go-btn:hover{transform:translateY(-1px);}
+  .go-btn:disabled{opacity:0.35;cursor:not-allowed;transform:none;}
+
+  /* --- Status / results --- */
+  .status-line{
+    display:flex;align-items:center;gap:10px;
+    justify-content:center;margin-top:22px;
+    font-size:13px;color:var(--paper-dim);font-family:'IBM Plex Mono', monospace;
+    min-height:18px;
+  }
+  .status-line.error{color:var(--danger);}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--teal);animation:blink 1.2s infinite;}
+  @keyframes blink{0%,100%{opacity:0.25;}50%{opacity:1;}}
+
+  .results{margin-top:44px;display:none;}
+  .results.active{display:block;}
+  .result-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media (max-width:720px){.result-grid{grid-template-columns:1fr;}}
+
+  .card{
+    background:var(--ink-2);border:1px solid var(--border);border-radius:14px;
+    padding:22px 22px 20px;display:flex;flex-direction:column;
+  }
+  .card h2{
+    font-family:'Fraunces', serif;font-weight:500;font-size:16px;margin:0 0 14px;
+    display:flex;align-items:center;justify-content:space-between;color:var(--paper);
+  }
+  .card h2 .label{color:var(--gold);font-size:11px;font-family:'IBM Plex Mono',monospace;letter-spacing:0.05em;text-transform:uppercase;}
+  .card-body{font-size:13.5px;color:var(--paper);white-space:pre-wrap;flex:1;max-height:340px;overflow-y:auto;line-height:1.65;}
+  .card-body.mono{font-family:'IBM Plex Mono', monospace;font-size:12.5px;color:var(--paper-dim);}
+  .card-body ul{margin:0;padding-left:18px;}
+  .card-body li{margin-bottom:8px;}
+  .card-body::-webkit-scrollbar{width:6px;}
+  .card-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+  .card-actions{display:flex;gap:8px;margin-top:14px;}
+  .icon-btn{
+    background:transparent;border:1px solid var(--border);color:var(--paper-dim);
+    padding:6px 12px;border-radius:8px;font-size:11.5px;cursor:pointer;font-family:'Inter',sans-serif;
+    transition:all .15s ease;
+  }
+  .icon-btn:hover{border-color:var(--gold-dim);color:var(--gold);}
+
+  footer{text-align:center;margin-top:64px;font-size:11.5px;color:var(--paper-dim);opacity:0.55;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="mark">C</div>
+      <div>
+        <h1>Confero</h1>
+        <div class="tagline">Every word, distilled.</div>
+      </div>
+    </div>
+    <details class="settings">
+      <summary>Backend</summary>
+      <div class="settings-panel">
+        <input id="apiBase" type="text" placeholder="http://localhost:5000" />
+        <span style="font-size:11px;opacity:0.6;">Address of your Confero backend server.</span>
+      </div>
+    </details>
+  </header>
+
+  <div class="hero">
+    <p>Record a conversation or drop in a meeting file. Confero transcribes it and hands back the key points, no scrolling through an hour of audio required.</p>
+  </div>
+
+  <div class="modes">
+    <button class="mode-btn active" data-mode="record">Record</button>
+    <button class="mode-btn" data-mode="upload">Upload</button>
+  </div>
+
+  <div class="panel active" id="panel-record">
+    <div class="record-stage">
+      <canvas id="waveCanvas" width="520" height="80"></canvas>
+      <button class="rec-btn" id="recBtn" aria-label="Start recording">
+        <span class="rec-icon"></span>
+      </button>
+      <div class="rec-status" id="recStatus">Tap to start recording</div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-upload">
+    <div class="dropzone" id="dropzone">
+      <div class="dz-title">Drop your file here</div>
+      <p>Audio or video from a Zoom, Meet, or Teams call — MP3, WAV, M4A, MP4, MOV all work.</p>
+      <div class="dz-sub">or click to browse</div>
+      <input type="file" id="fileInput" accept="audio/*,video/*" />
+      <div id="fileChipHolder"></div>
+    </div>
+    <button class="go-btn" id="uploadGoBtn" disabled>Transcribe file</button>
+  </div>
+
+  <div class="status-line" id="statusLine"></div>
+
+  <div class="results" id="results">
+    <div class="result-grid">
+      <div class="card">
+        <h2>Transcript <span class="label" id="transcriptMeta"></span></h2>
+        <div class="card-body mono" id="transcriptBody">—</div>
+        <div class="card-actions">
+          <button class="icon-btn" id="copyTranscript">Copy</button>
+          <button class="icon-btn" id="downloadTranscript">Download .txt</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Key points <span class="label">Summary</span></h2>
+        <div class="card-body" id="summaryBody">—</div>
+        <div class="card-actions">
+          <button class="icon-btn" id="copySummary">Copy</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Confero runs your own backend — audio never leaves your server.</footer>
+</div>
+
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- backend base URL ----------
+  const apiBaseInput = $('apiBase');
+  const savedBase = localStorage.getItem('confero_api_base') || 'http://localhost:5000';
+  apiBaseInput.value = savedBase;
+  apiBaseInput.addEventListener('change', () => {
+    localStorage.setItem('confero_api_base', apiBaseInput.value.trim());
+  });
+  function apiBase(){
+    return (apiBaseInput.value || 'http://localhost:5000').trim().replace(/\/$/, '');
+  }
+
+  // ---------- mode switching ----------
+  const modeBtns = document.querySelectorAll('.mode-btn');
+  const panels = { record: $('panel-record'), upload: $('panel-upload') };
+  modeBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      modeBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      Object.values(panels).forEach(p => p.classList.remove('active'));
+      panels[btn.dataset.mode].classList.add('active');
+      setStatus('');
+    });
+  });
+
+  // ---------- status helper ----------
+  const statusLine = $('statusLine');
+  function setStatus(text, opts={}){
+    statusLine.classList.toggle('error', !!opts.error);
+    if (opts.busy){
+      statusLine.innerHTML = '<span class="dot"></span> ' + text;
+    } else {
+      statusLine.textContent = text;
+    }
+  }
+
+  // ---------- recording ----------
+  let mediaRecorder, audioChunks = [], audioCtx, analyser, sourceNode, animId, stream;
+  const recBtn = $('recBtn');
+  const recStatus = $('recStatus');
+  const canvas = $('waveCanvas');
+  const ctx = canvas.getContext('2d');
+  let recording = false;
+  let recordStart = 0;
+  let timerInterval;
+
+  function drawIdle(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.strokeStyle = 'rgba(243,239,228,0.15)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, canvas.height/2);
+    ctx.lineTo(canvas.width, canvas.height/2);
+    ctx.stroke();
+  }
+  drawIdle();
+
+  function drawWave(){
+    if (!analyser) return;
+    const bufferLength = analyser.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+    analyser.getByteTimeDomainData(dataArray);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const barCount = 64;
+    const step = Math.floor(bufferLength / barCount);
+    const barWidth = canvas.width / barCount;
+    for (let i=0;i<barCount;i++){
+      const v = dataArray[i*step] / 128.0 - 1.0;
+      const h = Math.max(3, Math.abs(v) * canvas.height * 1.1);
+      const x = i * barWidth;
+      const y = (canvas.height - h) / 2;
+      ctx.fillStyle = i % 3 === 0 ? '#D9A441' : 'rgba(217,164,65,0.55)';
+      ctx.fillRect(x, y, barWidth*0.55, h);
+    }
+    animId = requestAnimationFrame(drawWave);
+  }
+
+  function formatTime(ms){
+    const s = Math.floor(ms/1000);
+    const mm = String(Math.floor(s/60)).padStart(2,'0');
+    const ss = String(s%60).padStart(2,'0');
+    return mm+':'+ss;
+  }
+
+  recBtn.addEventListener('click', async () => {
+    if (!recording){
+      try{
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }catch(err){
+        setStatus('Microphone access was blocked. Allow it in your browser settings and try again.', {error:true});
+        return;
+      }
+      audioChunks = [];
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+      mediaRecorder = mimeType ? new MediaRecorder(stream, {mimeType}) : new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+        handleRecordedAudio(blob);
+      };
+      mediaRecorder.start();
+
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      sourceNode = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      sourceNode.connect(analyser);
+      drawWave();
+
+      recording = true;
+      recordStart = Date.now();
+      recBtn.classList.add('recording');
+      recStatus.classList.add('live');
+      timerInterval = setInterval(() => {
+        recStatus.textContent = 'Recording — ' + formatTime(Date.now()-recordStart);
+      }, 250);
+      setStatus('');
+    } else {
+      mediaRecorder.stop();
+      stream.getTracks().forEach(t => t.stop());
+      cancelAnimationFrame(animId);
+      if (audioCtx) audioCtx.close();
+      clearInterval(timerInterval);
+      recording = false;
+      recBtn.classList.remove('recording');
+      recStatus.classList.remove('live');
+      recStatus.textContent = 'Tap to start recording';
+      drawIdle();
+    }
+  });
+
+  async function handleRecordedAudio(blob){
+    setStatus('Transcribing your recording…', {busy:true});
+    await transcribeAndSummarize(blob, 'recording.webm');
+  }
+
+  // ---------- upload ----------
+  const dropzone = $('dropzone');
+  const fileInput = $('fileInput');
+  const fileChipHolder = $('fileChipHolder');
+  const uploadGoBtn = $('uploadGoBtn');
+  let selectedFile = null;
+
+  dropzone.addEventListener('click', (e) => { if (e.target.id !== 'removeFileBtn') fileInput.click(); });
+  dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('drag');
+    if (e.dataTransfer.files.length) setSelectedFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length) setSelectedFile(fileInput.files[0]);
+  });
+
+  function setSelectedFile(file){
+    selectedFile = file;
+    uploadGoBtn.disabled = false;
+    const sizeMb = (file.size / (1024*1024)).toFixed(1);
+    fileChipHolder.innerHTML = '';
+    const chip = document.createElement('div');
+    chip.className = 'file-chip';
+    chip.innerHTML = '<span>' + file.name + ' · ' + sizeMb + ' MB</span> <button id="removeFileBtn" aria-label="Remove file">×</button>';
+    fileChipHolder.appendChild(chip);
+    chip.querySelector('#removeFileBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectedFile = null;
+      fileInput.value = '';
+      fileChipHolder.innerHTML = '';
+      uploadGoBtn.disabled = true;
+    });
+  }
+
+  uploadGoBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+    setStatus('Uploading and transcribing…', {busy:true});
+    await transcribeAndSummarize(selectedFile, selectedFile.name);
+  });
+
+  // ---------- backend calls ----------
+  const results = $('results');
+  const transcriptBody = $('transcriptBody');
+  const transcriptMeta = $('transcriptMeta');
+  const summaryBody = $('summaryBody');
+
+  async function transcribeAndSummarize(fileOrBlob, filename){
+    try{
+      const form = new FormData();
+      form.append('audio', fileOrBlob, filename);
+
+      const transcribeRes = await fetch(apiBase() + '/transcribe', { method:'POST', body: form });
+      if (!transcribeRes.ok){
+        const msg = await safeErrorText(transcribeRes);
+        throw new Error(msg || ('Transcription failed (' + transcribeRes.status + ')'));
+      }
+      const transcribeData = await transcribeRes.json();
+      const transcript = transcribeData.transcript || '';
+
+      transcriptBody.textContent = transcript || '(no speech detected)';
+      transcriptMeta.textContent = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+      results.classList.add('active');
+      summaryBody.innerHTML = '<span style="opacity:0.5">Summarizing…</span>';
+
+      setStatus('Finding the key points…', {busy:true});
+
+      const summarizeRes = await fetch(apiBase() + '/summarize', {
+        method:'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ transcript })
+      });
+      if (!summarizeRes.ok){
+        const msg = await safeErrorText(summarizeRes);
+        throw new Error(msg || ('Summary failed (' + summarizeRes.status + ')'));
+      }
+      const summarizeData = await summarizeRes.json();
+      renderKeyPoints(summarizeData.key_points || summarizeData.summary || []);
+
+      setStatus('Done.');
+    }catch(err){
+      console.error(err);
+      setStatus(err.message || 'Something went wrong reaching the backend. Is it running?', {error:true});
+    }
+  }
+
+  async function safeErrorText(res){
+    try{ const d = await res.json(); return d.error || d.message || ''; }
+    catch(e){ return ''; }
+  }
+
+  function renderKeyPoints(points){
+    if (Array.isArray(points) && points.length){
+      const ul = document.createElement('ul');
+      points.forEach(p => {
+        const li = document.createElement('li');
+        li.textContent = p;
+        ul.appendChild(li);
+      });
+      summaryBody.innerHTML = '';
+      summaryBody.appendChild(ul);
+    } else if (typeof points === 'string' && points.trim()){
+      summaryBody.textContent = points;
+    } else {
+      summaryBody.textContent = 'No key points returned.';
+    }
+  }
+
+  // ---------- copy / download ----------
+  $('copyTranscript').addEventListener('click', () => copyText(transcriptBody.textContent));
+  $('copySummary').addEventListener('click', () => copyText(summaryBody.textContent));
+  $('downloadTranscript').addEventListener('click', () => {
+    const blob = new Blob([transcriptBody.textContent], {type:'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'confero-transcript.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+  function copyText(text){
+    navigator.clipboard.writeText(text).then(() => {
+      setStatus('Copied to clipboard.');
+      setTimeout(() => setStatus(''), 1500);
+    });
+  }
+})();
+</script>
+</body>
+</html>
